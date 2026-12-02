@@ -40,15 +40,17 @@ describe("co-op master rotation random assignments", () => {
     }, true, () => 0)).toEqual({ alice: "regent", bob: "silent", carol: "defect" });
   });
 
-  it("maximizes distinct characters when a duplicate is unavoidable", () => {
-    expect(randomCoopMasterAssignments({
+  it("allows all players to draw the same character when a duplicate is unavoidable", () => {
+    const available = {
       alice: ["silent"],
       bob: ["silent"],
       carol: ["silent", "defect"],
-    }, true, () => 0)).toEqual({ alice: "silent", bob: "silent", carol: "defect" });
+    } satisfies Parameters<typeof randomCoopMasterAssignments>[0];
+    expect(randomCoopMasterAssignments(available, true, () => 0)).toEqual({ alice: "silent", bob: "silent", carol: "silent" });
+    expect(randomCoopMasterAssignments(available, true, () => 0.9)).toEqual({ alice: "silent", bob: "silent", carol: "defect" });
   });
 
-  it("selects randomly among equally good lineups", () => {
+  it("selects randomly among duplicate-free lineups", () => {
     const available = { alice: ["silent", "defect"], bob: ["silent", "defect"] } satisfies Parameters<typeof randomCoopMasterAssignments>[0];
     expect(randomCoopMasterAssignments(available, true, () => 0)).toEqual({ alice: "silent", bob: "defect" });
     expect(randomCoopMasterAssignments(available, true, () => 0.9)).toEqual({ alice: "defect", bob: "silent" });

@@ -45,32 +45,24 @@ export function randomCoopMasterAssignments(
   const players = Object.entries(availableByPlayer);
   if (!players.length || players.some(([, available]) => !available.length)) return null;
 
-  if (!avoidDuplicates) {
-    return Object.fromEntries(players.map(([userId, available]) => [
-      userId,
-      available[Math.floor(random() * available.length)],
-    ]));
-  }
-
-  // Co-op groups have at most four players, so we can check every lineup.
-  let lineups: CharacterId[][] = [[]];
-  for (const [, available] of players) {
-    lineups = lineups.flatMap((lineup) => available.map((character) => [...lineup, character]));
-  }
-
-  let mostDistinct = 0;
-  let bestLineups: CharacterId[][] = [];
-  for (const lineup of lineups) {
-    const distinct = new Set(lineup).size;
-    if (distinct > mostDistinct) {
-      mostDistinct = distinct;
-      bestLineups = [];
+  if (avoidDuplicates) {
+    // Enumerate the lineups that use a different character for each player.
+    let distinctLineups: CharacterId[][] = [[]];
+    for (const [, available] of players) {
+      distinctLineups = distinctLineups.flatMap((lineup) =>
+        available.filter((character) => !lineup.includes(character)).map((character) => [...lineup, character]),
+      );
     }
-    if (distinct === mostDistinct) bestLineups.push(lineup);
+    if (distinctLineups.length) {
+      const chosen = distinctLineups[Math.floor(random() * distinctLineups.length)];
+      return Object.fromEntries(players.map(([userId], index) => [userId, chosen[index]]));
+    }
   }
 
-  const chosen = bestLineups[Math.floor(random() * bestLineups.length)];
-  return Object.fromEntries(players.map(([userId], index) => [userId, chosen[index]]));
+  return Object.fromEntries(players.map(([userId, available]) => [
+    userId,
+    available[Math.floor(random() * available.length)],
+  ]));
 }
 
 export function coopMasterStats(group: CoopMasterGroup) {
