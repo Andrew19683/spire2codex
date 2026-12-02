@@ -3,7 +3,7 @@ type CharacterPresentation = { initials: string; sigil: string; color: string };
 const knownCharacters: Record<string, CharacterPresentation> = {
   ironclad: { initials: "IC", sigil: "◆", color: "#ba4538" },
   silent: { initials: "SL", sigil: "◒", color: "#4b8b62" },
-  regent: { initials: "RG", sigil: "✦", color: "#d0a04b" },
+  regent: { initials: "RG", sigil: "✦", color: "#e88943" },
   necrobinder: { initials: "NB", sigil: "☽", color: "#7661a8" },
   defect: { initials: "DF", sigil: "◎", color: "#4b82a8" },
 };

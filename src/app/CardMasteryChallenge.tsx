@@ -1,4 +1,5 @@
 "use client";
+import { CharacterEmblem } from "./CharacterEmblem";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -161,7 +162,7 @@ export default function CardMasteryChallenge({
           </div>
           {selectedCard && <div className="masteryStart">
             <div><p className="eyebrow">ПЕРСОНАЖ ПОПЫТКИ</p><h3>{selectedCard.characterId ? characterById(selectedCard.characterId).name : "Выбери персонажа для Colorless-карты"}</h3></div>
-            {!selectedCard.characterId && <div className="characterPicker masteryCharacterPicker">{characters.filter((item) => item.available).map((item) => <button key={item.id} style={{ "--character-color": item.color } as React.CSSProperties} className={`characterOption ${selectedCharacter === item.id ? "selected" : ""}`} onClick={() => setSelectedCharacter(item.id)}><span className="characterIcon">{item.initials}</span><span className="characterName">{item.name}</span></button>)}</div>}
+            {!selectedCard.characterId && <div className="characterPicker masteryCharacterPicker">{characters.filter((item) => item.available).map((item) => <button key={item.id} style={{ "--character-color": item.color } as React.CSSProperties} className={`characterOption ${selectedCharacter === item.id ? "selected" : ""}`} onClick={() => setSelectedCharacter(item.id)}><span className="characterIcon"><CharacterEmblem character={item} /></span><span className="characterName">{item.name}</span></button>)}</div>}
             <button className="primary" disabled={busy || !selectedCharacter} onClick={() => void start()}>Начать попытку →</button>
           </div>}
         </section>

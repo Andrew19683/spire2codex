@@ -1,4 +1,5 @@
 "use client";
+import { CharacterEmblem } from "./CharacterEmblem";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -627,7 +628,7 @@ export default function Home() {
                     } as React.CSSProperties
                   }
                 >
-                  {character(data.activeRun.characterId).sigil}
+                  <CharacterEmblem character={character(data.activeRun.characterId)} />
                 </div>
                 <div>
                   <p className="eyebrow">АКТИВНЫЙ ЗАБЕГ</p>
@@ -696,7 +697,7 @@ export default function Home() {
                     className={selected === c.id ? "selected" : ""}
                     style={{ "--c": c.color } as React.CSSProperties}
                   >
-                    <span>{c.sigil}</span>
+                    <span><CharacterEmblem character={c} /></span>
                     <b>{c.name}</b>
                     <small>{selected === c.id ? "ВЫБРАН" : "ВЫБРАТЬ"}</small>
                   </button>
