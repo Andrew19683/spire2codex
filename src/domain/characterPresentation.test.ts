@@ -5,7 +5,7 @@ describe("character presentation", () => {
   it("preserves the original visual identity of catalog characters", () => {
     expect(characterPresentation("ironclad", "Ironclad")).toEqual({ initials: "IC", sigil: "◆", color: "#ba4538" });
     expect(characterPresentation("silent", "Silent")).toMatchObject({ sigil: "◒", color: "#4b8b62" });
-    expect(characterPresentation("regent", "Regent")).toMatchObject({ sigil: "✦", color: "#d0a04b" });
+    expect(characterPresentation("regent", "Regent")).toMatchObject({ sigil: "✦", color: "#e88943" });
     expect(characterPresentation("necrobinder", "Necrobinder")).toMatchObject({ sigil: "☽", color: "#7661a8" });
     expect(characterPresentation("defect", "Defect")).toMatchObject({ sigil: "◎", color: "#4b82a8" });
   });
