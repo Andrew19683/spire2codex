@@ -1,4 +1,5 @@
 "use client";
+import { CharacterEmblem } from "./CharacterEmblem";
 import { CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
 import { CoopMasterGroup, coopMasterStats, randomCoopMasterAssignments } from "@/domain/coopMasterRotation";
 import { characterById, characters } from "@/domain/ladder";
@@ -53,7 +54,7 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
   const finish=(result:"win"|"lose",fairy=false)=>void act(async()=>{await repository.finish(group.id,result,fairy,group.updatedAt);setLossOpen(false);setAssignments({})});
   return <main className="ladder masterRotation coopMaster"><button className="back" onClick={onBack}>← Мои группы</button><div className="ladderHead masterHead"><div><p className="eyebrow">CO-OP MASTER ROTATION · {group.members.length} ИГРОКА</p><h1>{group.name}</h1><p>{group.members.map(member=>`@${member.username}`).join(" · ")}</p></div><div className="masterScore"><span>A{group.currentAscension}</span><small>🧚 {group.fairies} Fairy in a Bottle</small></div></div>{error&&<ErrorBanner error={error} reload={reload}/>} 
   {group.completedA10Once&&group.mode==="normal"&&<section className="panel masteryOffer"><div><p className="eyebrow">ПОЗДРАВЛЯЕМ!</p><h2>A10 освоено всей группой</h2><p>Можно навсегда перейти в Master Mode.</p></div><button className="primary" disabled={!!group.activeAttempt} onClick={()=>setMasterOpen(true)}>Включить Master Mode</button></section>}
-  {activeAssignments?<section className="activeRun"><div className="runTop"><div><p className="eyebrow">АКТИВНЫЙ КООПЕРАТИВНЫЙ ЗАБЕГ</p><h2>A{group.currentAscension}</h2><p className="muted">Одна победа засчитывает выбранного персонажа каждому игроку.</p></div><strong>{Object.values(completed).reduce((sum,ids)=>sum+ids.length,0)}/{group.members.length*characters.length}</strong></div><div className="activeRoster">{group.members.map(member=>{const character=getCharacter(activeAssignments[member.userId]);return <article className="activePlayerCard" key={member.userId} style={{"--character-color":character.color} as CSSProperties}><span className="activeCharacterIcon">{character.initials}</span><div><small>ИГРОК</small><h3>@{member.username}</h3><p>{character.name}</p></div></article>})}</div><div className="runActions"><button className="danger" disabled={busy} onClick={()=>setLossOpen(true)}>Поражение</button><button className="primary" disabled={busy} onClick={()=>finish("win")}>Победа</button></div></section>:(
+  {activeAssignments?<section className="activeRun"><div className="runTop"><div><p className="eyebrow">АКТИВНЫЙ КООПЕРАТИВНЫЙ ЗАБЕГ</p><h2>A{group.currentAscension}</h2><p className="muted">Одна победа засчитывает выбранного персонажа каждому игроку.</p></div><strong>{Object.values(completed).reduce((sum,ids)=>sum+ids.length,0)}/{group.members.length*characters.length}</strong></div><div className="activeRoster">{group.members.map(member=>{const character=getCharacter(activeAssignments[member.userId]);return <article className="activePlayerCard" key={member.userId} style={{"--character-color":character.color} as CSSProperties}><span className="activeCharacterIcon"><CharacterEmblem character={character} /></span><div><small>ИГРОК</small><h3>@{member.username}</h3><p>{character.name}</p></div></article>})}</div><div className="runActions"><button className="danger" disabled={busy} onClick={()=>setLossOpen(true)}>Поражение</button><button className="primary" disabled={busy} onClick={()=>finish("win")}>Победа</button></div></section>:(
     <section className="panel characterSelection">
       <div className="panelHead coopMasterSelectionHead">
         <div>
@@ -96,7 +97,7 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
                     style={{ "--character-color": character.color } as CSSProperties}
                     onClick={() => setAssignments((current) => ({ ...current, [member.userId]: character.id }))}
                   >
-                    <span className="characterIcon">{used ? "✓" : character.initials}</span>
+                    <span className="characterIcon"><CharacterEmblem character={character} />{used && <i className="emblemCheck">✓</i>}</span>
                     <span className="characterName">{character.name}</span>
                     <span className="selectionState">{used ? "ПРОЙДЕН" : selected ? "ВЫБРАН" : "ВЫБРАТЬ"}</span>
                   </button>

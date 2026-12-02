@@ -57,3 +57,20 @@
 @media(max-width:900px){.masteryCards{grid-template-columns:1fr}.masteryCards>button{min-height:220px}.masteryStart{grid-template-columns:1fr}.masteryStart>.primary{width:100%}.masteryResultActions{align-items:stretch;flex-direction:column}.masteryResultActions button{width:100%}}
 @media(max-width:600px){.masteryHeading{align-items:flex-start}.masteryAscension{min-width:110px;padding:12px}.cardFacts{grid-template-columns:repeat(2,1fr)}.targetHeader h2{font-size:34px}.targetHeader>strong{font-size:36px}.masteryTotals{grid-template-columns:repeat(2,1fr)}.masteryCompleted{align-items:flex-start}.masteryCharacterPicker{grid-template-columns:repeat(3,1fr)}}
 .teamProgress{padding:16px 18px;background:#0d1011;border:1px solid var(--line)}.teamProgress>div{display:flex;justify-content:space-between;margin-bottom:10px;font-size:12px}.teamProgress span{color:var(--muted)}.teamProgress progress{width:100%;height:9px;accent-color:#82ae8a}.coopMaster .characterOption.used{text-decoration:line-through;opacity:.35;cursor:not-allowed}.coopMaster .playerIdentity .random{margin-left:auto;padding:7px 9px;font-size:9px}.coopMasterStats{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:24px}.playerStatGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-bottom:24px}.playerStatGrid .panel{overflow:auto}.playerStatGrid h2{font-size:29px}@media(max-width:1000px){.coopMasterStats{grid-template-columns:repeat(4,1fr)}}@media(max-width:800px){.coopMasterStats{grid-template-columns:repeat(2,1fr)}.playerStatGrid{grid-template-columns:1fr}.teamProgress>div{gap:10px;flex-direction:column}}
+
+.characterEmblem { display: block; width: 58%; height: 58%; }
+.characterIcon, .activeCharacterIcon { color: var(--character-color); }
+.characterIcon, .rotationRoster span { position: relative; }
+.emblemCheck {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #16221a;
+  color: #b6dfaf;
+  font: bold 10px/1 sans-serif;
+}
