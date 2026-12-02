@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { CoopMasterGroup, coopMasterStats } from "./coopMasterRotation";
+import { CoopMasterGroup, coopMasterStats, randomCoopMasterAssignments } from "./coopMasterRotation";
 import { replaceCharacters } from "./ladder";
 import { testCharacters } from "./testCharacters";
 beforeAll(() => replaceCharacters(testCharacters));
@@ -28,5 +28,40 @@ describe("co-op master rotation statistics", () => {
     const bobDefect = stats.players[1].characterStats.find((item) => item.characterId === "defect");
     expect(aliceIronclad).toMatchObject({ attempts: 2, wins: 2, maxAscension: 4 });
     expect(bobDefect).toMatchObject({ attempts: 2, wins: 2, maxAscension: 4 });
+  });
+});
+
+describe("co-op master rotation random assignments", () => {
+  it("finds a duplicate-free lineup even when the first choices overlap", () => {
+    expect(randomCoopMasterAssignments({
+      alice: ["silent", "regent"],
+      bob: ["defect", "silent"],
+      carol: ["defect"],
+    }, true, () => 0)).toEqual({ alice: "regent", bob: "silent", carol: "defect" });
+  });
+
+  it("maximizes distinct characters when a duplicate is unavoidable", () => {
+    expect(randomCoopMasterAssignments({
+      alice: ["silent"],
+      bob: ["silent"],
+      carol: ["silent", "defect"],
+    }, true, () => 0)).toEqual({ alice: "silent", bob: "silent", carol: "defect" });
+  });
+
+  it("selects randomly among equally good lineups", () => {
+    const available = { alice: ["silent", "defect"], bob: ["silent", "defect"] } satisfies Parameters<typeof randomCoopMasterAssignments>[0];
+    expect(randomCoopMasterAssignments(available, true, () => 0)).toEqual({ alice: "silent", bob: "defect" });
+    expect(randomCoopMasterAssignments(available, true, () => 0.9)).toEqual({ alice: "defect", bob: "silent" });
+  });
+
+  it("allows duplicates when the option is off", () => {
+    expect(randomCoopMasterAssignments({
+      alice: ["silent", "regent"],
+      bob: ["silent", "defect"],
+    }, false, () => 0)).toEqual({ alice: "silent", bob: "silent" });
+  });
+
+  it("returns no lineup if a player has no available characters", () => {
+    expect(randomCoopMasterAssignments({ alice: [], bob: ["silent"] }, true)).toBeNull();
   });
 });
