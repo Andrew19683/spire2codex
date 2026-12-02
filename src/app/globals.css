@@ -12,6 +12,11 @@
 /* Co-op character assignment */
 .characterSelection .playerChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .playerChoiceCard{min-width:0;padding:18px;background:#0d1011;border:1px solid var(--line)}
+.coopMasterSelectionHead{flex-wrap:wrap;gap:14px}
+.coopMasterRandomControls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.coopMasterRandomControls label{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:normal;text-transform:none;cursor:pointer}
+.coopMasterRandomControls input{width:auto;margin:0;accent-color:var(--gold)}
+.coopMaster .random:disabled{opacity:.45;cursor:not-allowed}
 .playerIdentity{position:static;height:auto;padding:0 0 16px;background:none;border:0;backdrop-filter:none;gap:12px}
 .playerAvatar{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#202728;border:1px solid #46504e;color:#d9ddda;font-size:12px;font-weight:700;letter-spacing:1px}
 .playerIdentity h3{font:600 16px Inter,sans-serif}.playerIdentity p{margin:5px 0 0;color:var(--muted);font-size:11px}.playerIdentity p strong{color:var(--text)}

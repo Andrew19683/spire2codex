@@ -1,6 +1,6 @@
 "use client";
 import { CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
-import { CoopMasterGroup, coopMasterStats } from "@/domain/coopMasterRotation";
+import { CoopMasterGroup, coopMasterStats, randomCoopMasterAssignments } from "@/domain/coopMasterRotation";
 import { characterById, characters } from "@/domain/ladder";
 import { CharacterId, MasterRotationMode } from "@/domain/types";
 import { CoopMasterRepository } from "@/storage/coopMasterRepository";
@@ -29,16 +29,91 @@ export default function CoopMasterRotationChallenge({repository,userId,onBack}:{
 
 function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMasterGroup;repository:CoopMasterRepository;busy:boolean;error:string;act:(fn:()=>Promise<void>)=>Promise<void>;reload:()=>Promise<void>;onBack:()=>void}){
   const [assignments,setAssignments]=useState<Record<string,CharacterId>>({}),[lossOpen,setLossOpen]=useState(false),[masterOpen,setMasterOpen]=useState(false),[historyPage,setHistoryPage]=useState(1);
+  const [avoidDuplicates, setAvoidDuplicates] = useState(true);
   const stats=useMemo(()=>coopMasterStats(group),[group]);
   const completed=group.activeAttempt?.completed??{};
   const activeAssignments=group.activeAttempt?.assignments;
-  const allAssigned=group.members.every(member=>assignments[member.userId]);
-  const randomFor=(userId:string)=>{const available=characters.filter(character=>!(completed[userId]??[]).includes(character.id));setAssignments(current=>({...current,[userId]:available[Math.floor(Math.random()*available.length)].id}))};
+  const availableByPlayer = Object.fromEntries(group.members.map(({ userId }) => [
+    userId,
+    characters.map(({ id }) => id).filter((id) => !completed[userId]?.includes(id)),
+  ]));
+  const canRandomize = group.members.length > 0 && Object.values(availableByPlayer).every((available) => available.length > 0);
+  const allAssigned = canRandomize && group.members.every(({ userId }) => availableByPlayer[userId].includes(assignments[userId]));
+  const randomFor = (userId: string) => {
+    const available = availableByPlayer[userId];
+    if (!available.length) return;
+    const chosen = available[Math.floor(Math.random() * available.length)];
+    setAssignments((current) => ({ ...current, [userId]: chosen }));
+  };
+  const randomForEveryone = () => {
+    const chosen = randomCoopMasterAssignments(availableByPlayer, avoidDuplicates);
+    if (chosen) setAssignments(chosen);
+  };
   if(!group.initialized)return <main className="ladder masterRotation"><button className="back" onClick={onBack}>← Мои группы</button><div className="ladderHead"><div><p className="eyebrow">CO-OP MASTER ROTATION</p><h1>{group.name}</h1><p>{group.members.map(member=>`@${member.username}`).join(" · ")}</p></div></div>{error&&<ErrorBanner error={error} reload={reload}/>}<section className="modeChoice"><ModeCard mode="normal" action={()=>void act(()=>repository.initialize(group.id,"normal",group.updatedAt))}/><ModeCard mode="master" action={()=>setMasterOpen(true)}/></section>{masterOpen&&<ConfirmMaster cancel={()=>setMasterOpen(false)} confirm={()=>void act(async()=>{await repository.initialize(group.id,"master",group.updatedAt);setMasterOpen(false)})}/>}</main>;
   const finish=(result:"win"|"lose",fairy=false)=>void act(async()=>{await repository.finish(group.id,result,fairy,group.updatedAt);setLossOpen(false);setAssignments({})});
   return <main className="ladder masterRotation coopMaster"><button className="back" onClick={onBack}>← Мои группы</button><div className="ladderHead masterHead"><div><p className="eyebrow">CO-OP MASTER ROTATION · {group.members.length} ИГРОКА</p><h1>{group.name}</h1><p>{group.members.map(member=>`@${member.username}`).join(" · ")}</p></div><div className="masterScore"><span>A{group.currentAscension}</span><small>🧚 {group.fairies} Fairy in a Bottle</small></div></div>{error&&<ErrorBanner error={error} reload={reload}/>} 
   {group.completedA10Once&&group.mode==="normal"&&<section className="panel masteryOffer"><div><p className="eyebrow">ПОЗДРАВЛЯЕМ!</p><h2>A10 освоено всей группой</h2><p>Можно навсегда перейти в Master Mode.</p></div><button className="primary" disabled={!!group.activeAttempt} onClick={()=>setMasterOpen(true)}>Включить Master Mode</button></section>}
-  {activeAssignments?<section className="activeRun"><div className="runTop"><div><p className="eyebrow">АКТИВНЫЙ КООПЕРАТИВНЫЙ ЗАБЕГ</p><h2>A{group.currentAscension}</h2><p className="muted">Одна победа засчитывает выбранного персонажа каждому игроку.</p></div><strong>{Object.values(completed).reduce((sum,ids)=>sum+ids.length,0)}/{group.members.length*characters.length}</strong></div><div className="activeRoster">{group.members.map(member=>{const character=getCharacter(activeAssignments[member.userId]);return <article className="activePlayerCard" key={member.userId} style={{"--character-color":character.color} as CSSProperties}><span className="activeCharacterIcon">{character.initials}</span><div><small>ИГРОК</small><h3>@{member.username}</h3><p>{character.name}</p></div></article>})}</div><div className="runActions"><button className="danger" disabled={busy} onClick={()=>setLossOpen(true)}>Поражение</button><button className="primary" disabled={busy} onClick={()=>finish("win")}>Победа</button></div></section>:<section className="panel characterSelection"><div className="panelHead"><div><p className="eyebrow">{group.activeAttempt?"ПРОДОЛЖИТЬ РОТАЦИЮ":"НОВАЯ ПОПЫТКА"}</p><h2>Выберите персонажей</h2></div></div><Progress group={group}/><div className="playerChoices">{group.members.map(member=><article className="playerChoiceCard" key={member.userId}><header className="playerIdentity"><span className="playerAvatar">{member.username.slice(0,2).toUpperCase()}</span><div><h3>@{member.username}</h3><p>{(completed[member.userId]??[]).length} из {characters.length} пройдено</p></div><button className="random" onClick={()=>randomFor(member.userId)}>⚄ Случайный</button></header><div className="characterPicker">{characters.map(character=>{const used=(completed[member.userId]??[]).includes(character.id);const selected=assignments[member.userId]===character.id;return <button key={character.id} disabled={used} className={`characterOption ${selected?"selected":""} ${used?"used":""}`} style={{"--character-color":character.color} as CSSProperties} onClick={()=>setAssignments(current=>({...current,[member.userId]:character.id}))}><span className="characterIcon">{used?"✓":character.initials}</span><span className="characterName">{character.name}</span><span className="selectionState">{used?"ПРОЙДЕН":selected?"ВЫБРАН":"ВЫБРАТЬ"}</span></button>})}</div></article>)}</div><button className="primary start" disabled={busy||!allAssigned} onClick={()=>void act(async()=>{await repository.start(group.id,assignments,group.updatedAt);setAssignments({})})}>Начать общий забег →</button></section>}
+  {activeAssignments?<section className="activeRun"><div className="runTop"><div><p className="eyebrow">АКТИВНЫЙ КООПЕРАТИВНЫЙ ЗАБЕГ</p><h2>A{group.currentAscension}</h2><p className="muted">Одна победа засчитывает выбранного персонажа каждому игроку.</p></div><strong>{Object.values(completed).reduce((sum,ids)=>sum+ids.length,0)}/{group.members.length*characters.length}</strong></div><div className="activeRoster">{group.members.map(member=>{const character=getCharacter(activeAssignments[member.userId]);return <article className="activePlayerCard" key={member.userId} style={{"--character-color":character.color} as CSSProperties}><span className="activeCharacterIcon">{character.initials}</span><div><small>ИГРОК</small><h3>@{member.username}</h3><p>{character.name}</p></div></article>})}</div><div className="runActions"><button className="danger" disabled={busy} onClick={()=>setLossOpen(true)}>Поражение</button><button className="primary" disabled={busy} onClick={()=>finish("win")}>Победа</button></div></section>:(
+    <section className="panel characterSelection">
+      <div className="panelHead coopMasterSelectionHead">
+        <div>
+          <p className="eyebrow">{group.activeAttempt ? "ПРОДОЛЖИТЬ РОТАЦИЮ" : "НОВАЯ ПОПЫТКА"}</p>
+          <h2>Выберите персонажей</h2>
+        </div>
+        <div className="coopMasterRandomControls">
+          <button className="random" disabled={busy || !canRandomize} onClick={randomForEveryone}>
+            ⚄ Случайные для всех
+          </button>
+          <label>
+            <input type="checkbox" checked={avoidDuplicates} onChange={(event) => setAvoidDuplicates(event.target.checked)} />
+            Без дублей по возможности
+          </label>
+        </div>
+      </div>
+      <Progress group={group} />
+      <div className="playerChoices">
+        {group.members.map((member) => (
+          <article className="playerChoiceCard" key={member.userId}>
+            <header className="playerIdentity">
+              <span className="playerAvatar">{member.username.slice(0, 2).toUpperCase()}</span>
+              <div>
+                <h3>@{member.username}</h3>
+                <p>{(completed[member.userId] ?? []).length} из {characters.length} пройдено</p>
+              </div>
+              <button className="random" disabled={busy || !availableByPlayer[member.userId].length} onClick={() => randomFor(member.userId)}>
+                ⚄ Случайный
+              </button>
+            </header>
+            <div className="characterPicker">
+              {characters.map((character) => {
+                const used = !availableByPlayer[member.userId].includes(character.id);
+                const selected = assignments[member.userId] === character.id;
+                return (
+                  <button
+                    key={character.id}
+                    disabled={used}
+                    className={`characterOption ${selected ? "selected" : ""} ${used ? "used" : ""}`}
+                    style={{ "--character-color": character.color } as CSSProperties}
+                    onClick={() => setAssignments((current) => ({ ...current, [member.userId]: character.id }))}
+                  >
+                    <span className="characterIcon">{used ? "✓" : character.initials}</span>
+                    <span className="characterName">{character.name}</span>
+                    <span className="selectionState">{used ? "ПРОЙДЕН" : selected ? "ВЫБРАН" : "ВЫБРАТЬ"}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </article>
+        ))}
+      </div>
+      <button className="primary start" disabled={busy || !allAssigned} onClick={() => void act(async () => {
+        await repository.start(group.id, assignments, group.updatedAt);
+        setAssignments({});
+      })}>
+        Начать общий забег →
+      </button>
+    </section>
+  )}
   <section className="panel"><div className="panelHead"><div><p className="eyebrow">КАРТА ОСВОЕНИЯ</p><h2>Путь A1–A10</h2></div></div><div className="masteryMap">{Array.from({length:10},(_,index)=>{const level=index+1;const done=group.mode==="master"||level<group.currentAscension;return <div key={level} className={done?"done":level===group.currentAscension?"current":""}><b>A{level}</b><small>{done?"Освоено":level===group.currentAscension?"Текущее":"Не достигнуто"}</small></div>})}</div></section>
   <section className="panel statCards coopMasterStats"><div><small>Максимум</small><b>A{group.maxAscension}</b></div><div><small>Fairy</small><b>{group.fairies}</b></div><div><small>Освоено</small><b>{stats.mastered}</b></div><div><small>Попыток</small><b>{stats.attempts}</b></div><div><small>Побед A10</small><b>{stats.successfulA10}</b></div><div><small>Серия A10</small><b>{stats.a10Streak}</b></div><div><small>Средний прогресс</small><b>{stats.averageProgress.toFixed(1)}</b></div></section>
   <section className="playerStatGrid">{stats.players.map(player=><article className="panel" key={player.member.userId}><p className="eyebrow">ИГРОК</p><h2>@{player.member.username}</h2><p className="muted">Лучший: {player.best?getCharacter(player.best.characterId).name:"—"} · Сложный: {player.hardest?getCharacter(player.hardest.characterId).name:"—"}</p><table><thead><tr><th>Персонаж</th><th>Победы</th><th>Винрейт</th><th>Макс.</th></tr></thead><tbody>{player.characterStats.map(item=><tr key={item.characterId}><td>{getCharacter(item.characterId).name}</td><td>{item.wins}</td><td>{(item.winRate*100).toFixed(0)}%</td><td>{item.maxAscension?`A${item.maxAscension}`:"—"}</td></tr>)}</tbody></table></article>)}</section>
