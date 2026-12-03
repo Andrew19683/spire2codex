@@ -6,13 +6,18 @@ export type RotationProtection = {
   streaks: Record<number, number>;
 };
 
-export function currentProtection(stored?: RotationProtection): RotationProtection {
+export function currentProtection(stored: RotationProtection | undefined, currentLevel: number): RotationProtection {
   const roster = characters.map(({ id }) => id).sort().join(",");
-  return stored?.roster === roster ? stored : { roster, floor: 1, streaks: {} };
+  if (stored?.roster === roster) return stored;
+  const streaks: Record<number, number> = {};
+  if (!stored) {
+    for (let level = 1; level < currentLevel; level++) streaks[level] = 1;
+  }
+  return { roster, floor: 1, streaks };
 }
 
 export function recordRotation(stored: RotationProtection | undefined, level: number, won: boolean) {
-  const progress = currentProtection(stored);
+  const progress = currentProtection(stored, level);
   const streak = won ? (progress.streaks[level] ?? 0) + 1 : 0;
   let floor = progress.floor;
   if (streak >= 3) floor = Math.max(floor, level);

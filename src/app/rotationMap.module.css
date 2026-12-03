@@ -1,0 +1,15 @@
+.map { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.cell { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 2px; min-height: 100px; background: #101414; border-top: 3px solid #394140; color: #919b96; text-align: center; }
+.cell strong { font-size: 1rem; }
+.cell span, .cell small { font-size: .65rem; }
+.cell b { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.cell[data-state="В серии"] { color: #aac7df; border-color: #698ca7; }
+.cell[data-state="Поражение"] { color: #d3a29b; border-color: #865c56; }
+.cell[data-state="Пройдено"], .cell[data-state="Несгораемое"] { color: #a7cfab; border-color: #6d9475; background: #142019; }
+.cell[aria-current] { outline: 1px solid var(--gold); outline-offset: -1px; }
+.cell small { color: var(--gold); margin-top: auto; }
+.help { margin-top: 16px; }
+.help summary { cursor: pointer; color: var(--gold); }
+.help p { margin: 8px 0 0; }
+@media (max-width: 900px) { .map { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .cell span { font-size: .57rem; overflow-wrap: anywhere; } }
