@@ -1,6 +1,6 @@
 # Spire2Codex — Slay the Spire 2 Challenge Portal
 
-## Branding
+## Branding 
 
 The header and authentication screens use `public/spire2codex-logo.png` by default.
 Set `NEXT_PUBLIC_BRAND_LOGO_SRC` to another local public path or image URL to replace it,
