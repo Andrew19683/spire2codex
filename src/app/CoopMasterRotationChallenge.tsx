@@ -76,7 +76,7 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
           </label>
         </div>
       </div>
-      <Progress group={group} />
+      <Progress group={group} done={stats.activeWinCount} />
       <div className="playerChoices">
         {group.members.map((member) => (
           <article className="playerChoiceCard" key={member.userId}>
@@ -121,13 +121,39 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
     </section>
   )}
   <RotationProtectionStatus level={group.currentAscension} progress={protection} master={group.mode==="master"} />
-  <section className="panel statCards coopMasterStats"><div><small>Максимум</small><b>A{group.maxAscension}</b></div><div><small>Fairy</small><b>{group.fairies}</b></div><div><small>Освоено</small><b>{stats.mastered}</b></div><div><small>Попыток</small><b>{stats.attempts}</b></div><div><small>Побед A10</small><b>{stats.successfulA10}</b></div><div><small>Серия A10</small><b>{stats.a10Streak}</b></div><div><small>Средний прогресс</small><b>{stats.averageProgress.toFixed(1)}</b></div></section>
+  <section className="panel statCards coopMasterStats"><div><small>Максимум</small><b>A{group.maxAscension}</b></div><div><small>Fairy</small><b>{group.fairies}</b></div><div><small>Полных ротаций</small><b>{stats.completedRotations}</b></div><div><small>Завершённых попыток</small><b>{stats.attempts}</b></div><div><small>Побед A10</small><b>{stats.successfulA10}</b></div><div><small>Серия A10</small><b>{stats.a10Streak}</b></div><div><small>В среднем побед до поражения</small><b>{stats.averageWinsBeforeLoss?.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) ?? "—"}</b></div></section>
+  <section className="panel">
+    <h2>Составы по винрейту</h2>
+    {stats.lineups.length ? <table>
+      <thead><tr><th>Состав</th><th>Забеги</th><th>Победы</th><th>Винрейт</th></tr></thead>
+      <tbody>{stats.lineups.map(({ heroes, played, wins }) => <tr key={heroes.join("|")}>
+        <td>{group.members.map((member, index) => <div key={member.userId}>@{member.username} — {getCharacter(heroes[index]).name}</div>)}</td>
+        <td>{played}</td><td>{wins}</td><td>{Math.round(100 * wins / played)}%</td>
+      </tr>)}</tbody>
+    </table> : <p className="empty">Группа пока не завершила ни одного забега.</p>}
+  </section>
   <section className="playerStatGrid">{stats.players.map(player=><article className="panel" key={player.member.userId}><p className="eyebrow">ИГРОК</p><h2>@{player.member.username}</h2><p className="muted">Лучший: {player.best?getCharacter(player.best.characterId).name:"—"} · Сложный: {player.hardest?getCharacter(player.hardest.characterId).name:"—"}</p><table><thead><tr><th>Персонаж</th><th>Победы</th><th>Винрейт</th><th>Макс.</th></tr></thead><tbody>{player.characterStats.map(item=><tr key={item.characterId}><td>{getCharacter(item.characterId).name}</td><td>{item.wins}</td><td>{(item.winRate*100).toFixed(0)}%</td><td>{item.maxAscension?`A${item.maxAscension}`:"—"}</td></tr>)}</tbody></table></article>)}</section>
-  <section className="panel history masterHistory"><div className="panelHead"><div><p className="eyebrow">АРХИВ</p><h2>История попыток</h2></div></div>{group.history.length?group.history.slice((historyPage-1)*5,historyPage*5).map(item=><div className={`historyRow ${item.successful?"success":""}`} key={item.id}><div><b>A{item.ascension} · {Object.values(item.completed).reduce((sum,ids)=>sum+ids.length,0)} побед персонажами</b><small>{fmt.format(new Date(item.startedAt))} — {fmt.format(new Date(item.finishedAt))}</small></div><span>{item.successful?"✦ Вознесение освоено":item.fairyUsed?"🧚 Fairy использована":"Попытка провалена"}</span></div>):<div className="empty">Завершённых попыток пока нет.</div>}<div className="pager"><button disabled={historyPage===1} onClick={()=>setHistoryPage(historyPage-1)}>←</button><span>{historyPage} / {Math.max(1,Math.ceil(group.history.length/5))}</span><button disabled={historyPage>=Math.ceil(group.history.length/5)} onClick={()=>setHistoryPage(historyPage+1)}>→</button></div></section>
+  <section className="panel history masterHistory"><div className="panelHead"><div><p className="eyebrow">АРХИВ</p><h2>История попыток</h2></div></div>{stats.archive.length ? stats.archive.slice((historyPage-1)*5,historyPage*5).map(({ attempt, runs }) =>
+    <details key={attempt.id}>
+      <summary className={`historyRow ${attempt.successful ? "success" : ""}`}>
+        <div><b>A{attempt.ascension} · Победы {runs.filter(run => run.won).length} / {characters.length}</b>
+          <small>{fmt.format(new Date(attempt.startedAt))} — {fmt.format(new Date(attempt.finishedAt))}</small></div>
+        <span>{attempt.successful ? "Полная ротация" : attempt.fairyUsed ? "Поражение · 🧚 Fairy" : "Поражение"} · Забеги ▾</span>
+      </summary>
+      <ol>{runs.map((run, index) => <li key={index}>
+        <strong>{run.won ? "Победа" : "Поражение"}</strong> · {group.members.map((member, seat) =>
+          `@${member.username} — ${getCharacter(run.heroes[seat]).name}`).join(" · ")}
+      </li>)}</ol>
+    </details>):<div className="empty">Завершённых попыток пока нет.</div>}<div className="pager"><button disabled={historyPage===1} onClick={()=>setHistoryPage(historyPage-1)}>←</button><span>{historyPage} / {Math.max(1,Math.ceil(group.history.length/5))}</span><button disabled={historyPage>=Math.ceil(group.history.length/5)} onClick={()=>setHistoryPage(historyPage+1)}>→</button></div></section>
   {lossOpen&&<div className="modalShade" onClick={()=>setLossOpen(false)}><div className="modal" onClick={event=>event.stopPropagation()}><span className="modalIcon">!</span><h2>{canUseFairy?"Использовать Fairy?":"Завершить попытку?"}</h2><p>{canUseFairy?"Зелье сохранит Вознесение, но прогресс всех игроков будет сброшен.":`Прогресс группы сбросится, следующая попытка начнётся на A${lossLevel}.`}</p><div>{canUseFairy?<><button className="ghost" onClick={()=>finish("lose",false)}>Не использовать</button><button className="primary" onClick={()=>finish("lose",true)}>Использовать</button></>:<><button className="ghost" onClick={()=>setLossOpen(false)}>Отмена</button><button className="danger" onClick={()=>finish("lose")}>Подтвердить</button></>}</div></div></div>}{masterOpen&&<ConfirmMaster cancel={()=>setMasterOpen(false)} confirm={()=>void act(async()=>{await repository.enableMaster(group.id,group.updatedAt);setMasterOpen(false)})}/>}</main>;
 }
 
-function Progress({group}:{group:CoopMasterGroup}){const done=Object.values(group.activeAttempt?.completed??{}).reduce((sum,ids)=>sum+ids.length,0),total=group.members.length*characters.length;return <div className="teamProgress"><div><b>Прогресс A{group.currentAscension}</b><span>{done} / {total} персонажей</span></div><progress max={total} value={done}/></div>}
+function Progress({ group, done }: { group: CoopMasterGroup; done: number }) {
+  return <div className="teamProgress">
+    <div><b>Прогресс A{group.currentAscension}</b><span>{done} / {characters.length} забегов</span></div>
+    <progress max={characters.length} value={done} aria-label="Выиграно забегов"/>
+  </div>;
+}
 function ModeCard({mode,action}:{mode:MasterRotationMode;action:()=>void}){const master=mode==="master";return <article className={master?"masterModeCard":""}><span className="modeRune">{master?"Ⅹ":"Ⅰ"}</span><p className="eyebrow">{master?"MASTER MODE":"ОБЫЧНЫЙ РЕЖИМ"}</p><h2>{master?"Сразу на A10":"Начать с A1"}</h2><p>{master?"Постоянное испытание на максимальном Вознесении. Выбор необратим.":"Постепенно освойте все Вознесения всей группой."}</p><button className={master?"danger":"primary"} onClick={action}>{master?"Выбрать Master Mode":"Начать освоение"}</button></article>}
 function ConfirmMaster({cancel,confirm}:{cancel:()=>void;confirm:()=>void}){return <div className="modalShade" onClick={cancel}><div className="modal" onClick={event=>event.stopPropagation()}><span className="modalIcon">Ⅹ</span><h2>Включить Master Mode?</h2><p>Группа сразу перейдёт на A10. Выбор необратим.</p><div><button className="ghost" onClick={cancel}>Отмена</button><button className="danger" onClick={confirm}>Включить навсегда</button></div></div></div>}
 function GroupSection({title,eyebrow,children}:{title:string;eyebrow:string;children:React.ReactNode}){return <section className="panel"><div className="panelHead"><div><p className="eyebrow">{eyebrow}</p><h2>{title}</h2></div></div>{children}</section>}
