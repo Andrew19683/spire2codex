@@ -65,3 +65,11 @@ it("locks A10 after three wins and starts a fresh series when a hero joins", () 
     expect(data.protection).toMatchObject({floor: 1, streaks: {10: 0}});
   } finally { replaceCharacters(testCharacters); }
 });
+
+it("seeds legacy levels below the current one and keeps losses at zero", () => {
+  let data = { ...initializeMasterRotation("normal"), currentAscension: 4 };
+  data = loss(data);
+  expect(data.protection?.streaks).toEqual({ 1: 1, 2: 1, 3: 1, 4: 0 });
+  data = winRotation(data);
+  expect(data.protection?.streaks).toEqual({ 1: 1, 2: 1, 3: 2, 4: 0 });
+});
