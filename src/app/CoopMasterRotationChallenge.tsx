@@ -1,8 +1,9 @@
 "use client";
+import styles from "./CoopStats.module.css";
 import { currentProtection } from "@/domain/rotationProtection";
 import { RotationProtectionStatus } from "./RotationProtectionStatus";
 import { CharacterEmblem } from "./CharacterEmblem";
-import { CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
+import { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CoopMasterGroup, coopMasterStats, randomCoopMasterAssignments } from "@/domain/coopMasterRotation";
 import { characterById, characters } from "@/domain/ladder";
 import { CharacterId, MasterRotationMode } from "@/domain/types";
@@ -59,7 +60,7 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
   const finish=(result:"win"|"lose",fairy=false)=>void act(async()=>{await repository.finish(group.id,result,fairy,group.updatedAt);setLossOpen(false);setAssignments({})});
   return <main className="ladder masterRotation coopMaster"><button className="back" onClick={onBack}>← Мои группы</button><div className="ladderHead masterHead"><div><p className="eyebrow">CO-OP MASTER ROTATION · {group.members.length} ИГРОКА</p><h1>{group.name}</h1><p>{group.members.map(member=>`@${member.username}`).join(" · ")}</p></div><div className="masterScore"><span>A{group.currentAscension}</span><small>🧚 {group.fairies} Fairy in a Bottle</small></div></div>{error&&<ErrorBanner error={error} reload={reload}/>} 
   {group.completedA10Once&&group.mode==="normal"&&<section className="panel masteryOffer"><div><p className="eyebrow">ПОЗДРАВЛЯЕМ!</p><h2>A10 освоено всей группой</h2><p>Можно навсегда перейти в Master Mode.</p></div><button className="primary" disabled={!!group.activeAttempt} onClick={()=>setMasterOpen(true)}>Включить Master Mode</button></section>}
-  {activeAssignments?<section className="activeRun"><div className="runTop"><div><p className="eyebrow">АКТИВНЫЙ КООПЕРАТИВНЫЙ ЗАБЕГ</p><h2>A{group.currentAscension}</h2><p className="muted">Одна победа засчитывает выбранного персонажа каждому игроку.</p></div><strong>{Object.values(completed).reduce((sum,ids)=>sum+ids.length,0)}/{group.members.length*characters.length}</strong></div><div className="activeRoster">{group.members.map(member=>{const character=getCharacter(activeAssignments[member.userId]);return <article className="activePlayerCard" key={member.userId} style={{"--character-color":character.color} as CSSProperties}><span className="activeCharacterIcon"><CharacterEmblem character={character} /></span><div><small>ИГРОК</small><h3>@{member.username}</h3><p>{character.name}</p></div></article>})}</div><div className="runActions"><button className="danger" disabled={busy} onClick={()=>setLossOpen(true)}>Поражение</button><button className="primary" disabled={busy} onClick={()=>finish("win")}>Победа</button></div></section>:(
+  {activeAssignments?<section className="activeRun"><div className="runTop"><div><p className="eyebrow">АКТИВНЫЙ КООПЕРАТИВНЫЙ ЗАБЕГ</p><h2>A{group.currentAscension}</h2><p className="muted">Одна победа засчитывает выбранного персонажа каждому игроку.</p></div><strong>{stats.activeWinCount}/{characters.length}</strong></div><div className="activeRoster">{group.members.map(member=>{const character=getCharacter(activeAssignments[member.userId]);return <article className="activePlayerCard" key={member.userId} style={{"--character-color":character.color} as CSSProperties}><span className="activeCharacterIcon"><CharacterEmblem character={character} /></span><div><small>ИГРОК</small><h3>@{member.username}</h3><p>{character.name}</p></div></article>})}</div><div className="runActions"><button className="danger" disabled={busy} onClick={()=>setLossOpen(true)}>Поражение</button><button className="primary" disabled={busy} onClick={()=>finish("win")}>Победа</button></div></section>:(
     <section className="panel characterSelection">
       <div className="panelHead coopMasterSelectionHead">
         <div>
@@ -122,30 +123,77 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
   )}
   <RotationProtectionStatus level={group.currentAscension} progress={protection} master={group.mode==="master"} />
   <section className="panel statCards coopMasterStats"><div><small>Максимум</small><b>A{group.maxAscension}</b></div><div><small>Fairy</small><b>{group.fairies}</b></div><div><small>Полных ротаций</small><b>{stats.completedRotations}</b></div><div><small>Завершённых попыток</small><b>{stats.attempts}</b></div><div><small>Побед A10</small><b>{stats.successfulA10}</b></div><div><small>Серия A10</small><b>{stats.a10Streak}</b></div><div><small>В среднем побед до поражения</small><b>{stats.averageWinsBeforeLoss?.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) ?? "—"}</b></div></section>
-  <section className="panel">
-    <h2>Составы по винрейту</h2>
-    {stats.lineups.length ? <table>
-      <thead><tr><th>Состав</th><th>Забеги</th><th>Победы</th><th>Винрейт</th></tr></thead>
-      <tbody>{stats.lineups.map(({ heroes, played, wins }) => <tr key={heroes.join("|")}>
-        <td>{group.members.map((member, index) => <div key={member.userId}>@{member.username} — {getCharacter(heroes[index]).name}</div>)}</td>
-        <td>{played}</td><td>{wins}</td><td>{Math.round(100 * wins / played)}%</td>
-      </tr>)}</tbody>
-    </table> : <p className="empty">Группа пока не завершила ни одного забега.</p>}
-  </section>
-  <section className="playerStatGrid">{stats.players.map(player=><article className="panel" key={player.member.userId}><p className="eyebrow">ИГРОК</p><h2>@{player.member.username}</h2><p className="muted">Лучший: {player.best?getCharacter(player.best.characterId).name:"—"} · Сложный: {player.hardest?getCharacter(player.hardest.characterId).name:"—"}</p><table><thead><tr><th>Персонаж</th><th>Победы</th><th>Винрейт</th><th>Макс.</th></tr></thead><tbody>{player.characterStats.map(item=><tr key={item.characterId}><td>{getCharacter(item.characterId).name}</td><td>{item.wins}</td><td>{(item.winRate*100).toFixed(0)}%</td><td>{item.maxAscension?`A${item.maxAscension}`:"—"}</td></tr>)}</tbody></table></article>)}</section>
+  <LineupRanking lineups={stats.lineups} members={group.members} />
+  <section className="playerStatGrid">{stats.players.map(player=><article className="panel" key={player.member.userId}><p className="eyebrow">ИГРОК</p><h2>@{player.member.username}</h2><p className="muted">Лучший: {player.best?<HeroLabel id={player.best.characterId} />:"—"} · Сложный: {player.hardest?<HeroLabel id={player.hardest.characterId} />:"—"}</p><table><thead><tr><th>Персонаж</th><th>Победы</th><th>Винрейт</th><th>Макс.</th></tr></thead><tbody>{player.characterStats.map(item=><tr key={item.characterId}><td><HeroLabel id={item.characterId} /></td><td>{item.wins}</td><td>{(item.winRate*100).toFixed(0)}%</td><td>{item.maxAscension?`A${item.maxAscension}`:"—"}</td></tr>)}</tbody></table></article>)}</section>
   <section className="panel history masterHistory"><div className="panelHead"><div><p className="eyebrow">АРХИВ</p><h2>История попыток</h2></div></div>{stats.archive.length ? stats.archive.slice((historyPage-1)*5,historyPage*5).map(({ attempt, runs }) =>
     <details key={attempt.id}>
-      <summary className={`historyRow ${attempt.successful ? "success" : ""}`}>
+      <summary className={`historyRow ${styles.summary} ${attempt.successful ? "success" : ""}`}>
         <div><b>A{attempt.ascension} · Победы {runs.filter(run => run.won).length} / {characters.length}</b>
           <small>{fmt.format(new Date(attempt.startedAt))} — {fmt.format(new Date(attempt.finishedAt))}</small></div>
-        <span>{attempt.successful ? "Полная ротация" : attempt.fairyUsed ? "Поражение · 🧚 Fairy" : "Поражение"} · Забеги ▾</span>
+        <span>{attempt.successful ? "Полная ротация" : attempt.fairyUsed ? "Поражение · 🧚 Fairy" : "Поражение"}</span><i className={styles.chevron} aria-hidden="true">⌄</i>
       </summary>
-      <ol>{runs.map((run, index) => <li key={index}>
-        <strong>{run.won ? "Победа" : "Поражение"}</strong> · {group.members.map((member, seat) =>
-          `@${member.username} — ${getCharacter(run.heroes[seat]).name}`).join(" · ")}
+      <ol className={styles.runList}>{runs.map((run, index) => <li key={index}>
+        <div className={styles.runHead}><span>Забег {index + 1}</span>
+          <strong className={run.won ? styles.win : styles.loss}>{run.won ? "Победа" : "Поражение"}</strong>
+        </div>
+        <Roster members={group.members} heroes={run.heroes} />
       </li>)}</ol>
     </details>):<div className="empty">Завершённых попыток пока нет.</div>}<div className="pager"><button disabled={historyPage===1} onClick={()=>setHistoryPage(historyPage-1)}>←</button><span>{historyPage} / {Math.max(1,Math.ceil(group.history.length/5))}</span><button disabled={historyPage>=Math.ceil(group.history.length/5)} onClick={()=>setHistoryPage(historyPage+1)}>→</button></div></section>
   {lossOpen&&<div className="modalShade" onClick={()=>setLossOpen(false)}><div className="modal" onClick={event=>event.stopPropagation()}><span className="modalIcon">!</span><h2>{canUseFairy?"Использовать Fairy?":"Завершить попытку?"}</h2><p>{canUseFairy?"Зелье сохранит Вознесение, но прогресс всех игроков будет сброшен.":`Прогресс группы сбросится, следующая попытка начнётся на A${lossLevel}.`}</p><div>{canUseFairy?<><button className="ghost" onClick={()=>finish("lose",false)}>Не использовать</button><button className="primary" onClick={()=>finish("lose",true)}>Использовать</button></>:<><button className="ghost" onClick={()=>setLossOpen(false)}>Отмена</button><button className="danger" onClick={()=>finish("lose")}>Подтвердить</button></>}</div></div></div>}{masterOpen&&<ConfirmMaster cancel={()=>setMasterOpen(false)} confirm={()=>void act(async()=>{await repository.enableMaster(group.id,group.updatedAt);setMasterOpen(false)})}/>}</main>;
+}
+
+function HeroLabel({ id }: { id: CharacterId }) {
+  const character = getCharacter(id);
+  return <span className={styles.hero} style={{ color: character.color }}>
+    <CharacterEmblem character={character} />{character.name}
+  </span>;
+}
+
+type Members = CoopMasterGroup["members"];
+type Lineups = ReturnType<typeof coopMasterStats>["lineups"];
+
+function Roster({ members, heroes }: { members: Members; heroes: CharacterId[] }) {
+  return <div className={styles.roster}>{members.map((member, index) =>
+    <div key={member.userId}><span className={styles.username}>@{member.username}</span>
+      <HeroLabel id={heroes[index]} /></div>
+  )}</div>;
+}
+
+function LineupTable({ members, rows }: { members: Members; rows: Lineups }) {
+  return <table className={styles.ranking}><thead><tr>
+    <th>Состав</th><th>Победы / забеги</th><th>Винрейт</th>
+  </tr></thead><tbody>{rows.map(({ heroes, wins, played }) =>
+    <tr key={heroes.join("|")}>
+      <td><Roster members={members} heroes={heroes} /></td>
+      <td>{wins} / {played}</td><td>{Math.round(100 * wins / played)}%</td>
+    </tr>
+  )}</tbody></table>;
+}
+
+function LineupRanking({ members, lineups }: { members: Members; lineups: Lineups }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const first = lineups[0], last = lineups.at(-1);
+  const tied = first && last && first.wins * last.played === last.wins * first.played;
+  const best = lineups.slice(0, tied ? 3 : Math.min(3, Math.ceil(lineups.length / 2)));
+  const worst = tied ? [] : lineups.slice(best.length).slice(-3).reverse();
+  return <section className="panel">
+    <div className={styles.heading}><h2>Составы по винрейту</h2>
+      {lineups.length > best.length + worst.length &&
+        <button className="ghost" onClick={() => dialog.current?.showModal()}>Все составы ({lineups.length})</button>}
+    </div>
+    {best.length ? <div className={styles.groups}>
+      <div>{!tied && <h3>Лучшие</h3>}<LineupTable members={members} rows={best} /></div>
+      {worst.length > 0 && <div><h3>Худшие</h3><LineupTable members={members} rows={worst} /></div>}
+    </div> : <p className="empty">Группа пока не завершила ни одного забега.</p>}
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="all-lineups-title"
+      onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}>
+      <div className={styles.dialogBody}><div className={styles.heading}>
+        <h2 id="all-lineups-title">Все составы ({lineups.length})</h2>
+        <button className="ghost" onClick={() => dialog.current?.close()}>Закрыть</button>
+      </div>
+      {lineups.length > 0 && <LineupTable members={members} rows={lineups} />}</div>
+    </dialog>
+  </section>;
 }
 
 function Progress({ group, done }: { group: CoopMasterGroup; done: number }) {
