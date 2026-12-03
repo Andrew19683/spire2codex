@@ -23,6 +23,7 @@ import { CoopRepository } from "@/storage/coopRepository";
 import { CoopGroup } from "@/domain/coopLadder";
 import CoopChallenge from "./CoopChallenge";
 import Brand from "./Brand";
+import styles from "./header.module.css";
 import MasterRotationChallenge from "./MasterRotationChallenge";
 import { emptyMasterRotation } from "@/domain/masterRotation";
 import { CoopMasterRepository } from "@/storage/coopMasterRepository";
@@ -461,25 +462,37 @@ export default function Home() {
     { type: "solo" as const, icon: "♙", title: "Соло", description: "Личные испытания и статистика отдельных забегов" },
     { type: "coop" as const, icon: "♟", title: "Кооператив", description: "Испытания для постоянных групп игроков" },
   ];
+  const sectionsWithCards = challengeSections.map((section) => ({
+    ...section,
+    cards: challenges
+      .filter((challenge) => challenge.type === section.type)
+      .sort((a, b) => a.displayOrder - b.displayOrder),
+  }));
+
   return (
     <div className="app">
-      <header>
-        <button className="brand buttonish" onClick={() => setView("home")}>
+      <header className={styles.header}>
+        <button aria-label="Spire2Codex — каталог челленджей" className="brand buttonish" onClick={() => setView("home")}>
           <Brand />
         </button>
-        <nav>
-          <button
-            className={view === "home" ? "active" : ""}
-            onClick={() => setView("home")}
+        <nav className={styles.navigation} aria-label="Челленджи">
+          <select
+            aria-label="Перейти к челленджу или каталогу"
+            value={view}
+            onChange={(event) => {
+              const route = challenges.find((item) => item.primaryRoute === event.target.value);
+              setView(route?.primaryRoute ?? "home");
+            }}
           >
-            Главная
-          </button>
-          <button
-            className={view === "ladder" ? "active" : ""}
-            onClick={() => setView("ladder")}
-          >
-            Челленджи
-          </button>
+            <option value="home">Каталог челленджей</option>
+            {sectionsWithCards.map(({ type, title, cards }) => (
+              <optgroup key={type} label={title}>
+                {cards.map(({ primaryRoute, title: challengeTitle }) => (
+                  <option key={primaryRoute} value={primaryRoute}>{challengeTitle}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </nav>
         <div className="headerActions">
           <span className="identity">{mode === "demo" ? "Demo" : `@${username}`}</span>
@@ -563,8 +576,8 @@ export default function Home() {
             </p>
           </section>
           <div className="challengeSections">
-            {challengeSections.map((section) => {
-              const cards = challenges.filter((challenge) => challenge.type === section.type).sort((a, b) => a.displayOrder - b.displayOrder);
+            {sectionsWithCards.map((section) => {
+              const { cards } = section;
               return (
                 <section className={`challengeSection ${section.type}`} key={section.type}>
                   <div className="challengeSectionHead">
