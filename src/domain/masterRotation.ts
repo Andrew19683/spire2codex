@@ -1,3 +1,4 @@
+import { rankCharacters } from "./rotationRanking";
 import { recordRotation } from "./rotationProtection";
 import { allCharacters, characters } from "./ladder";
 import { CharacterId, MasterRotationAttempt, MasterRotationData, MasterRotationHistory, MasterRotationMode } from "./types";
@@ -57,9 +58,6 @@ export function masterRotationStats(data:MasterRotationData){
     const wins=records.filter(item=>item.completedCharacters.includes(character.id)).length;
     const maxAscension=records.reduce((max,item)=>Math.max(max,item.ascension),0);
     return {characterId:character.id,attempts:records.length,wins,winRate:records.length?wins/records.length:0,maxAscension,order:character.order};
-  }).sort((a,b)=>b.maxAscension-a.maxAscension||b.winRate-a.winRate||a.order-b.order);
-  const played=characterStats.filter(item=>item.attempts>0);
-  const best=[...played].sort((a,b)=>b.winRate-a.winRate||a.order-b.order)[0]??null;
-  const hardest=[...played].sort((a,b)=>a.winRate-b.winRate||a.order-b.order)[0]??null;
-  return {attempts,successfulA10,a10Streak,averageProgress,characterStats,best,hardest,mastered:data.history.filter(item=>item.successful).length};
+  });
+  return {attempts,successfulA10,a10Streak,averageProgress,...rankCharacters(characterStats),mastered:data.history.filter(item=>item.successful).length};
 }

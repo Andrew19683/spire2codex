@@ -1,3 +1,4 @@
+import { adjustedWinRate, rankCharacters } from "./rotationRanking";
 import type { RotationProtection } from "./rotationProtection";
 import { allCharacters } from "./ladder";
 import { CharacterId, MasterRotationMode } from "./types";
@@ -112,15 +113,14 @@ export function coopMasterStats(group: CoopMasterGroup) {
     }
   }
   const lineups = [...byLineup.values()].sort((a, b) =>
-    b.wins / b.played - a.wins / a.played || b.played - a.played);
+    adjustedWinRate(b.wins, b.played) - adjustedWinRate(a.wins, a.played) || b.played - a.played);
   const players = group.members.map((member) => {
     const characterStats = allCharacters.map((character) => {
       const records = group.history.filter((item) => item.completed[member.userId]?.includes(character.id) || item.lostAssignments?.[member.userId] === character.id);
       const wins = records.filter((item) => item.completed[member.userId]?.includes(character.id)).length;
       return { characterId: character.id, attempts: records.length, wins, winRate: records.length ? wins / records.length : 0, maxAscension: records.reduce((max, item) => Math.max(max, item.ascension), 0) };
     });
-    const played = characterStats.filter((item) => item.attempts);
-    return { member, characterStats, best: [...played].sort((a, b) => b.winRate - a.winRate)[0] ?? null, hardest: [...played].sort((a, b) => a.winRate - b.winRate)[0] ?? null };
+    return { member, ...rankCharacters(characterStats) };
   });
   return { attempts: group.history.length, successfulA10, a10Streak, averageWinsBeforeLoss, archive, lineups, activeWinCount: activeWins.length, completedRotations: group.history.filter((item) => item.successful).length, players };
 }

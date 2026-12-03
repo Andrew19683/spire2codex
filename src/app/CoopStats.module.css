@@ -24,3 +24,5 @@ details[open] > .summary .chevron { transform: rotate(180deg); }
 .runHead > span { color: var(--muted); font-size: .75rem; }
 .win { color: #96c59b; }
 .loss { color: #d79386; }
+.sortButton { background: transparent; color: inherit; border: 0; padding: .3em 0; font: inherit; text-align: inherit; cursor: pointer; }
+.sortButton:hover, .sortButton:focus-visible, th[aria-sort] .sortButton { color: var(--gold); }
