@@ -1,0 +1,47 @@
+.header {
+  height: auto;
+  min-height: 76px;
+  padding-block: 10px;
+  gap: clamp(12px, 2vw, 32px);
+  flex-wrap: wrap;
+}
+
+.navigation {
+  display: flex;
+  height: auto;
+  min-width: 0;
+}
+
+.navigation select {
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+@media (max-width: 800px) {
+  .header {
+    position: static;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .header > :global(.headerActions) {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .header :global(.headerActions) label {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .header :global(.logout) {
+    margin-left: auto;
+  }
+}
