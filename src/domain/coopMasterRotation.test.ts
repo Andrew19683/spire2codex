@@ -17,9 +17,30 @@ const group: CoopMasterGroup = {
 };
 
 describe("co-op master rotation statistics", () => {
-  it("calculates group progress from every player's completed characters", () => {
+  it("counts only shared wins before a loss", () => {
     const stats = coopMasterStats(group);
-    expect(stats).toMatchObject({ attempts: 2, mastered: 1, averageProgress: 3 });
+    expect(stats).toMatchObject({ attempts: 2, completedRotations: 1, averageWinsBeforeLoss: 1 });
+  });
+
+  it("separates swapped heroes, includes active wins and excludes the pending run", () => {
+    const attempt = group.history[0];
+    const stats = coopMasterStats({ ...group, history: [attempt], activeAttempt: {
+      ...attempt, completed: { alice: ["regent"], bob: ["silent"] },
+      assignments: { alice: "defect", bob: "defect" },
+    } });
+    expect(stats.activeWinCount).toBe(1);
+    expect(stats.archive[0].runs).toEqual([
+      { heroes: ["ironclad", "silent"], won: true },
+      { heroes: ["silent", "regent"], won: false },
+    ]);
+    expect(stats.lineups).toEqual([
+      { heroes: ["ironclad", "silent"], played: 1, wins: 1 },
+      { heroes: ["regent", "silent"], played: 1, wins: 1 },
+      { heroes: ["silent", "regent"], played: 1, wins: 0 },
+    ]);
+    const success = coopMasterStats({ ...group, history: [group.history[1]] });
+    expect(success.lineups).toContainEqual({ heroes: ["silent", "silent"], played: 1, wins: 1 });
+    expect(success.averageWinsBeforeLoss).toBeNull();
   });
 
   it("keeps character statistics scoped to each player", () => {
