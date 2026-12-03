@@ -1,5 +1,7 @@
 "use client";
 import styles from "./CoopStats.module.css";
+import { adjustedWinRate } from "@/domain/rotationRanking";
+import { CharacterStatsTable, RotationStatsTable } from "./RotationStatsTable";
 import { currentProtection } from "@/domain/rotationProtection";
 import { RotationProtectionStatus } from "./RotationProtectionStatus";
 import { CharacterEmblem } from "./CharacterEmblem";
@@ -124,7 +126,7 @@ function Details({group,repository,busy,error,act,reload,onBack}:{group:CoopMast
   <RotationProtectionStatus level={group.currentAscension} progress={protection} master={group.mode==="master"} />
   <section className="panel statCards coopMasterStats"><div><small>Максимум</small><b>A{group.maxAscension}</b></div><div><small>Fairy</small><b>{group.fairies}</b></div><div><small>Полных ротаций</small><b>{stats.completedRotations}</b></div><div><small>Завершённых попыток</small><b>{stats.attempts}</b></div><div><small>Побед A10</small><b>{stats.successfulA10}</b></div><div><small>Серия A10</small><b>{stats.a10Streak}</b></div><div><small>В среднем побед до поражения</small><b>{stats.averageWinsBeforeLoss?.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) ?? "—"}</b></div></section>
   <LineupRanking lineups={stats.lineups} members={group.members} />
-  <section className="playerStatGrid">{stats.players.map(player=><article className="panel" key={player.member.userId}><p className="eyebrow">ИГРОК</p><h2>@{player.member.username}</h2><p className="muted">Лучший: {player.best?<HeroLabel id={player.best.characterId} />:"—"} · Сложный: {player.hardest?<HeroLabel id={player.hardest.characterId} />:"—"}</p><table><thead><tr><th>Персонаж</th><th>Победы</th><th>Винрейт</th><th>Макс.</th></tr></thead><tbody>{player.characterStats.map(item=><tr key={item.characterId}><td><HeroLabel id={item.characterId} /></td><td>{item.wins}</td><td>{(item.winRate*100).toFixed(0)}%</td><td>{item.maxAscension?`A${item.maxAscension}`:"—"}</td></tr>)}</tbody></table></article>)}</section>
+  <section className="playerStatGrid">{stats.players.map(player=><article className="panel" key={player.member.userId}><p className="eyebrow">ИГРОК</p><h2>@{player.member.username}</h2><p className="muted">Лучший: {player.best?<HeroLabel id={player.best.characterId} />:"—"} · Сложный: {player.hardest?<HeroLabel id={player.hardest.characterId} />:"—"}</p><CharacterStatsTable rows={player.characterStats} /></article>)}</section>
   <section className="panel history masterHistory"><div className="panelHead"><div><p className="eyebrow">АРХИВ</p><h2>История попыток</h2></div></div>{stats.archive.length ? stats.archive.slice((historyPage-1)*5,historyPage*5).map(({ attempt, runs }) =>
     <details key={attempt.id}>
       <summary className={`historyRow ${styles.summary} ${attempt.successful ? "success" : ""}`}>
@@ -159,26 +161,25 @@ function Roster({ members, heroes }: { members: Members; heroes: CharacterId[] }
   )}</div>;
 }
 
-function LineupTable({ members, rows }: { members: Members; rows: Lineups }) {
-  return <table className={styles.ranking}><thead><tr>
-    <th>Состав</th><th>Победы / забеги</th><th>Винрейт</th>
-  </tr></thead><tbody>{rows.map(({ heroes, wins, played }) =>
-    <tr key={heroes.join("|")}>
-      <td><Roster members={members} heroes={heroes} /></td>
-      <td>{wins} / {played}</td><td>{Math.round(100 * wins / played)}%</td>
-    </tr>
-  )}</tbody></table>;
+function LineupTable({ members, rows, sortable = false }: { members: Members; rows: Lineups; sortable?: boolean }) {
+  return <RotationStatsTable rows={rows} sortable={sortable} rowKey={row => row.heroes.join("|")} columns={[
+    { label: "Состав", value: row => row.heroes.map(id => getCharacter(id).name).join(" / "),
+      render: row => <Roster members={members} heroes={row.heroes} /> },
+    { label: "Победы", value: row => row.wins },
+    { label: "Забеги", value: row => row.played },
+    { label: "Винрейт", value: row => row.wins / row.played, render: row => Math.round(100 * row.wins / row.played) + "%" },
+  ]} />;
 }
 
 function LineupRanking({ members, lineups }: { members: Members; lineups: Lineups }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const first = lineups[0], last = lineups.at(-1);
-  const tied = first && last && first.wins * last.played === last.wins * first.played;
+  const tied = first && last && adjustedWinRate(first.wins, first.played) === adjustedWinRate(last.wins, last.played);
   const best = lineups.slice(0, tied ? 3 : Math.min(3, Math.ceil(lineups.length / 2)));
   const worst = tied ? [] : lineups.slice(best.length).slice(-3).reverse();
   return <section className="panel">
     <div className={styles.heading}><h2>Составы по винрейту</h2>
-      {lineups.length > best.length + worst.length &&
+      {lineups.length > 0 &&
         <button className="ghost" onClick={() => dialog.current?.showModal()}>Все составы ({lineups.length})</button>}
     </div>
     {best.length ? <div className={styles.groups}>
@@ -191,7 +192,7 @@ function LineupRanking({ members, lineups }: { members: Members; lineups: Lineup
         <h2 id="all-lineups-title">Все составы ({lineups.length})</h2>
         <button className="ghost" onClick={() => dialog.current?.close()}>Закрыть</button>
       </div>
-      {lineups.length > 0 && <LineupTable members={members} rows={lineups} />}</div>
+      {lineups.length > 0 && <LineupTable members={members} rows={lineups} sortable />}</div>
     </dialog>
   </section>;
 }
