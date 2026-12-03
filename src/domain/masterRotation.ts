@@ -1,3 +1,4 @@
+import { recordRotation } from "./rotationProtection";
 import { allCharacters, characters } from "./ladder";
 import { CharacterId, MasterRotationAttempt, MasterRotationData, MasterRotationHistory, MasterRotationMode } from "./types";
 
@@ -27,20 +28,21 @@ export function winMasterCharacter(data:MasterRotationData, now=new Date()):Mast
   const attempt=data.activeAttempt;
   if(!attempt?.activeCharacter) return data;
   const completed=[...attempt.completedCharacters,attempt.activeCharacter];
-  if(completed.length<characters.length) return {...data,activeAttempt:{...attempt,completedCharacters:completed,activeCharacter:null}};
+  if(!characters.length || !characters.every(({id})=>completed.includes(id))) return {...data,activeAttempt:{...attempt,completedCharacters:completed,activeCharacter:null}};
   const successfulA10=attempt.ascension===10;
   const nextAscension=data.mode==="master"?10:Math.min(10,attempt.ascension+1);
   const record:MasterRotationHistory={id:attempt.id,ascension:attempt.ascension,completedCharacters:completed,lostCharacter:null,fairyUsed:false,successful:true,startedAt:attempt.startedAt,finishedAt:now.toISOString()};
-  return {...data,currentAscension:nextAscension,maxAscension:Math.max(data.maxAscension,nextAscension),fairies:data.fairies+1,activeAttempt:null,history:[record,...data.history],completedA10Once:data.completedA10Once||successfulA10};
+  return {...data,protection:recordRotation(data.protection,attempt.ascension,true),currentAscension:nextAscension,maxAscension:Math.max(data.maxAscension,nextAscension),fairies:data.fairies+1,activeAttempt:null,history:[record,...data.history],completedA10Once:data.completedA10Once||successfulA10};
 }
 
 export function loseMasterCharacter(data:MasterRotationData, useFairy:boolean, now=new Date()):MasterRotationData {
   const attempt=data.activeAttempt;
   if(!attempt?.activeCharacter) return data;
-  const fairyUsed=useFairy&&data.fairies>0;
+  const protection=recordRotation(data.protection,attempt.ascension,false);
+  const fairyUsed=useFairy&&data.fairies>0&&data.mode==="normal"&&attempt.ascension>protection.floor;
   const record:MasterRotationHistory={id:attempt.id,ascension:attempt.ascension,completedCharacters:attempt.completedCharacters,lostCharacter:attempt.activeCharacter,fairyUsed,successful:false,startedAt:attempt.startedAt,finishedAt:now.toISOString()};
-  const nextAscension=data.mode==="master"||fairyUsed?data.currentAscension:Math.max(1,data.currentAscension-1);
-  return {...data,currentAscension:nextAscension,fairies:data.fairies-(fairyUsed?1:0),activeAttempt:null,history:[record,...data.history]};
+  const nextAscension=data.mode==="master"||fairyUsed?data.currentAscension:Math.max(protection.floor,data.currentAscension-1);
+  return {...data,protection,currentAscension:nextAscension,fairies:data.fairies-(fairyUsed?1:0),activeAttempt:null,history:[record,...data.history]};
 }
 
 export function masterRotationStats(data:MasterRotationData){

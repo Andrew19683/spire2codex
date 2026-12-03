@@ -1,3 +1,4 @@
+import type { RotationProtection } from "./rotationProtection";
 import { allCharacters } from "./ladder";
 import { CharacterId, MasterRotationMode } from "./types";
 import { CoopMember } from "./coopLadder";
@@ -30,6 +31,7 @@ export type CoopMasterGroup = {
   mode: MasterRotationMode;
   currentAscension: number;
   maxAscension: number;
+  protection?: RotationProtection;
   fairies: number;
   completedA10Once: boolean;
   activeAttempt: CoopMasterAttempt | null;

@@ -1,3 +1,4 @@
+import type { RotationProtection } from "./rotationProtection";
 export type CharacterId = string;
 export type Character = { id: CharacterId; name: string; initials: string; sigil: string; color: string; order: number; available: boolean; portrait?: string };
 export type RunStatus = "active" | "lost" | "completed";
@@ -26,6 +27,7 @@ export type MasterRotationData = {
   mode:MasterRotationMode;
   currentAscension:number;
   maxAscension:number;
+  protection?: RotationProtection;
   fairies:number;
   activeAttempt:MasterRotationAttempt|null;
   history:MasterRotationHistory[];
