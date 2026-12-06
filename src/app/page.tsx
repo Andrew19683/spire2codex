@@ -16,7 +16,8 @@ import { validateUsername } from "@/domain/auth";
 import {
   LocalStorageUserDataRepository,
   SupabaseUserDataRepository,
-  UserDataRepository,
+  PendingSave,
+  SaveConflict,
 } from "@/storage/userDataRepository";
 import { getSupabase } from "@/storage/supabase/client";
 import { CoopRepository } from "@/storage/coopRepository";
@@ -200,13 +201,15 @@ function Login({
   );
 }
 export default function Home() {
-  const persistedDataRef = useRef(JSON.stringify(EMPTY));
+  const accountRef = useRef("");
+  const [pending, setPending] = useState<PendingSave | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "failed" | "conflict" | "saved">("idle");
   const activationEpochRef = useRef(0);
   const [ready, setReady] = useState(false),
     [mode, setMode] = useState<"account" | "demo" | null>(null),
     [userId, setUserId] = useState(""),
     [username, setUsername] = useState(""),
-    [repository, setRepository] = useState<UserDataRepository | null>(null),
+    [repository, setRepository] = useState<SupabaseUserDataRepository | LocalStorageUserDataRepository | null>(null),
     [storageError, setStorageError] = useState(""),
     [contentError, setContentError] = useState(""),
     [, setContentRevision] = useState(0),
@@ -239,6 +242,7 @@ export default function Home() {
     return () => { active = false; };
   }, [data.preferences.contentLocale]);
   const activateAccount = useCallback(async (userId: string) => {
+    if (accountRef.current === userId) return;
     const activationEpoch = ++activationEpochRef.current;
     const client = getSupabase();
     if (!client) return;
@@ -250,7 +254,10 @@ export default function Home() {
     if (profileError) throw profileError;
     if (activationEpoch !== activationEpochRef.current) return;
     const nextData = saved ?? EMPTY;
-    persistedDataRef.current = JSON.stringify(nextData);
+    const draft = repo.pending();
+    accountRef.current = userId;
+    setPending(draft);
+    setSaveStatus(draft ? "saving" : "idle");
     setData(nextData);
     setUsername(profile.username);
     setUserId(userId);
@@ -290,23 +297,53 @@ export default function Home() {
           if (active) setStorageError(caught instanceof Error ? caught.message : "Не удалось загрузить аккаунт.");
         });
       }
-      if (event === "SIGNED_OUT" && active) { activationEpochRef.current += 1; setMode(null); setRepository(null); setUsername(""); setUserId(""); setData(EMPTY); }
+      if (event === "SIGNED_OUT" && active) { activationEpochRef.current += 1; accountRef.current = ""; setPending(null); setSaveStatus("idle"); setMode(null); setRepository(null); setUsername(""); setUserId(""); setData(EMPTY); }
     }).data.subscription;
     return () => { active = false; window.clearTimeout(startupTimeout); subscription?.unsubscribe(); };
   }, [activateAccount]);
 
   useEffect(() => {
-    if (!ready || !repository || !mode) return;
-    const serialized = JSON.stringify(data);
-    if (serialized === persistedDataRef.current) return;
-    const timeout = window.setTimeout(() => {
-      repository.save(data).then(() => {
-        persistedDataRef.current = serialized;
-        setStorageError("");
-      }).catch((caught) => setStorageError(caught instanceof Error ? caught.message : "Не удалось сохранить данные."));
-    }, 250);
-    return () => window.clearTimeout(timeout);
-  }, [data, mode, ready, repository]);
+    if (!(repository instanceof SupabaseUserDataRepository) || !pending || saveStatus !== "saving") return;
+    let active = true;
+    repository.commit(pending).then(() => {
+      if (!active) return;
+      repository.forget(pending);
+      setData(pending.value);
+      const nextDraft = repository.pending();
+      setPending(nextDraft);
+      setStorageError("");
+      setSaveStatus(nextDraft ? "saving" : "saved");
+    }).catch((error) => {
+      if (active) setSaveStatus(error instanceof SaveConflict ? "conflict" : "failed");
+    });
+    return () => { active = false; };
+  }, [pending, repository, saveStatus]);
+
+  useEffect(() => {
+    if (saveStatus !== "failed") return;
+    const retry = () => setSaveStatus("saving");
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [saveStatus]);
+
+  function changeData(update: (previous: UserData) => UserData) {
+    if (!repository || pending) return;
+    const value = update(data);
+    if (repository instanceof LocalStorageUserDataRepository) {
+      repository.save(value).then(() => { setData(value); setStorageError(""); })
+        .catch(() => setStorageError("Не удалось записать изменения в браузере."));
+      return;
+    }
+
+    try {
+      setPending(repository.stage(value));
+    } catch {
+      setStorageError("Не удалось создать черновик в этой вкладке. Проверьте свободное место и повторите действие.");
+      return;
+    }
+    setStorageError("");
+    setSaveStatus("saving");
+  }
   const stats = calculateStats(data.history);
   const coopRepository = useMemo(() => mode === "account" && userId && getSupabase() ? new CoopRepository(getSupabase()!, userId) : null, [mode, userId]);
   const coopMasterRepository = useMemo(() => mode === "account" && userId && getSupabase() ? new CoopMasterRepository(getSupabase()!, userId) : null, [mode, userId]);
@@ -347,7 +384,10 @@ export default function Home() {
     const repo = new LocalStorageUserDataRepository();
     repo.load().then((saved) => {
       const nextData = saved ?? EMPTY;
-      persistedDataRef.current = JSON.stringify(nextData);
+      accountRef.current = "";
+      setPending(null);
+      setSaveStatus("idle");
+      setStorageError("");
       setData(nextData);
       setRepository(repo);
       setMode("demo");
@@ -357,7 +397,7 @@ export default function Home() {
     if (!data.activeRun) return;
     const next =
       result === "win" ? winAscension(data.activeRun) : loseRun(data.activeRun);
-    setData((d) =>
+    changeData((d) =>
       next.status === "active"
         ? { ...d, activeRun: next }
         : { ...d, activeRun: null, history: [next, ...d.history] },
@@ -499,9 +539,10 @@ export default function Home() {
           <label>
             Интерфейс{" "}
             <select
+              disabled={!!pending}
               value={data.preferences.interfaceLocale}
               onChange={(e) =>
-                setData((d) => ({
+                changeData((d) => ({
                   ...d,
                   preferences: {
                     ...d.preferences,
@@ -517,9 +558,10 @@ export default function Home() {
           <label>
             Контент{" "}
             <select
+              disabled={!!pending}
               value={data.preferences.contentLocale}
               onChange={(e) =>
-                setData((d) => ({
+                changeData((d) => ({
                   ...d,
                   preferences: {
                     ...d.preferences,
@@ -561,6 +603,19 @@ export default function Home() {
         </div>
       </header>
       {mode === "demo" && <div className="demoBanner">Demo-режим: данные хранятся только в этом браузере и не будут перенесены в аккаунт.</div>}
+      {saveStatus !== "idle" && <div role="status" className={saveStatus === "failed" || saveStatus === "conflict" ? "errorBanner" : "demoBanner"}>
+        {saveStatus === "saving" && "Сохраняем прогресс…"}
+        {saveStatus === "saved" && "Прогресс сохранён в аккаунте."}
+        {saveStatus === "failed" && <>Сервер не подтвердил сохранение. Черновик сохранён в этом браузере.{" "}
+          <button className="ghost" onClick={() => setSaveStatus("saving")}>Повторить сохранение</button></>}
+        {saveStatus === "conflict" && <>Прогресс изменился в другом окне или на другом устройстве. Чтобы внести результат заново, откройте актуальную версию.{" "}
+          <button className="ghost" onClick={() => {
+            if (pending && repository instanceof SupabaseUserDataRepository) {
+              repository.forget(pending);
+              window.location.reload();
+            }
+          }}>Удалить черновик и открыть прогресс аккаунта</button></>}
+      </div>}
       {storageError && <div className="errorBanner">Ошибка синхронизации: {storageError}</div>}
       {contentError && <div className="errorBanner">Ошибка каталога: {contentError}</div>}
       {view === "home" ? (
@@ -610,13 +665,13 @@ export default function Home() {
       ) : view === "coop" ? (
         <CoopChallenge repository={coopRepository} userId={userId} onBack={() => setView("home")} />
       ) : view === "master-rotation" ? (
-        <MasterRotationChallenge data={data.masterRotation} onChange={(masterRotation) => setData((current) => ({...current, masterRotation}))} onBack={() => setView("home")} />
+        <div inert={!!pending}><MasterRotationChallenge data={data.masterRotation} onChange={(masterRotation) => changeData((current) => ({...current, masterRotation}))} onBack={() => setView("home")} /></div>
       ) : view === "coop-master-rotation" ? (
         <CoopMasterRotationChallenge repository={coopMasterRepository} userId={userId} onBack={() => setView("home")} />
       ) : features.cardMastery && view === "card-mastery" ? (
         <CardMasteryChallenge repository={cardMasteryRepository} contentLocale={data.preferences.contentLocale} onBack={() => setView("home")} onStateChange={updateCardMasterySummary} />
       ) : (
-        <main className="ladder">
+        <main className="ladder" inert={!!pending}>
           <button className="back" onClick={() => setView("home")}>
             ← Все челленджи
           </button>
@@ -721,7 +776,7 @@ export default function Home() {
                 className="primary start"
                 onClick={() => {
                   if (selected) {
-                    setData((d) => ({ ...d, activeRun: createRun(selected) }));
+                    changeData((d) => ({ ...d, activeRun: createRun(selected) }));
                     setSelected(null);
                   }
                 }}
@@ -880,7 +935,7 @@ export default function Home() {
               <button
                 className="danger"
                 onClick={() => {
-                  setData((d) => ({
+                  changeData((d) => ({
                     ...d,
                     history: d.history.filter((r) => r.id !== deleting.id),
                   }));
